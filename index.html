@@ -1,0 +1,1549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bug Hunter - Space Flight Adventure</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: linear-gradient(135deg, #0a0a1a 0%, #1a1a3a 50%, #0a0a2a 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+        }
+
+        #game-container {
+            position: relative;
+            width: 800px;
+            height: 600px;
+            box-shadow: 0 0 50px rgba(0, 200, 255, 0.3);
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        #gameCanvas {
+            display: block;
+            border-radius: 10px;
+        }
+
+        #ui-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        .hud-panel {
+            position: absolute;
+            padding: 10px 15px;
+            background: rgba(0, 0, 0, 0.6);
+            border-radius: 8px;
+            border: 1px solid rgba(0, 200, 255, 0.3);
+            color: #fff;
+            font-size: 14px;
+            pointer-events: auto;
+        }
+
+        #score-panel {
+            top: 10px;
+            left: 10px;
+        }
+
+        #level-panel {
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+
+        #health-panel {
+            top: 10px;
+            right: 10px;
+        }
+
+        #weapon-panel {
+            bottom: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 10px;
+        }
+
+        .weapon-slot {
+            width: 50px;
+            height: 50px;
+            background: rgba(0, 0, 0, 0.7);
+            border: 2px solid rgba(100, 100, 100, 0.5);
+            border-radius: 8px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 24px;
+            position: relative;
+            transition: all 0.3s;
+        }
+
+        .weapon-slot.active {
+            border-color: #00ff88;
+            box-shadow: 0 0 15px rgba(0, 255, 136, 0.5);
+        }
+
+        .weapon-slot.locked {
+            opacity: 0.3;
+        }
+
+        #stars-collected {
+            position: absolute;
+            bottom: 10px;
+            right: 10px;
+            display: flex;
+            gap: 5px;
+        }
+
+        .star-icon {
+            font-size: 20px;
+            filter: drop-shadow(0 0 5px gold);
+            animation: starPulse 1s ease-in-out infinite;
+        }
+
+        @keyframes starPulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+
+        #boss-warning {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 48px;
+            font-weight: bold;
+            color: #ff4444;
+            text-shadow: 0 0 20px red;
+            animation: shake 0.5s ease-in-out infinite;
+            display: none;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translate(-50%, -50%) rotate(-3deg); }
+            50% { transform: translate(-50%, -50%) rotate(3deg); }
+        }
+
+        .screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: #fff;
+            pointer-events: auto;
+            z-index: 100;
+        }
+
+        .screen.hidden {
+            display: none;
+        }
+
+        .screen h1 {
+            font-size: 48px;
+            margin-bottom: 20px;
+            background: linear-gradient(45deg, #00ff88, #00ccff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .screen h2 {
+            font-size: 28px;
+            margin-bottom: 15px;
+            color: #00ff88;
+        }
+
+        .screen p {
+            font-size: 16px;
+            margin: 10px 0;
+            color: #aaa;
+            max-width: 400px;
+            text-align: center;
+        }
+
+        .btn {
+            margin-top: 20px;
+            padding: 15px 40px;
+            font-size: 18px;
+            background: linear-gradient(45deg, #00ff88, #00ccff);
+            border: none;
+            border-radius: 30px;
+            color: #000;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 20px rgba(0, 255, 136, 0.5);
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin: 20px 0;
+            text-align: left;
+        }
+
+        .stat-item {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 10px 15px;
+            border-radius: 8px;
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: #888;
+        }
+
+        .stat-value {
+            font-size: 20px;
+            color: #00ff88;
+        }
+
+        .weapon-info {
+            margin-top: 20px;
+            text-align: left;
+        }
+
+        .weapon-info h3 {
+            color: #00ccff;
+            margin-bottom: 10px;
+        }
+
+        .weapon-item {
+            padding: 8px;
+            margin: 5px 0;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 5px;
+        }
+
+        .controls {
+            margin-top: 20px;
+            font-size: 14px;
+            color: #888;
+        }
+
+        .key {
+            display: inline-block;
+            padding: 3px 8px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 4px;
+            margin: 0 2px;
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <canvas id="gameCanvas" width="800" height="600"></canvas>
+
+        <div id="ui-overlay">
+            <div id="score-panel" class="hud-panel">
+                <div>Score: <span id="score">0</span></div>
+            </div>
+            <div id="level-panel" class="hud-panel">
+                <div style="font-size: 18px; font-weight: bold;">Level <span id="level">1</span></div>
+                <div id="next-boss" style="font-size: 12px;">Next Boss: 500 pts</div>
+            </div>
+            <div id="health-panel" class="hud-panel">
+                <div>Health: <span id="health">100</span></div>
+                <div id="health-bar" style="width: 100px; height: 10px; background: #333; margin-top: 5px; border-radius: 5px;">
+                    <div id="health-fill" style="width: 100%; height: 100%; background: linear-gradient(90deg, #ff4444, #ff8844); border-radius: 5px; transition: width 0.3s;"></div>
+                </div>
+            </div>
+            <div id="weapon-panel" class="hud-panel">
+                <div class="weapon-slot active" data-weapon="0">🔫</div>
+                <div class="weapon-slot locked" data-weapon="1">🔥</div>
+                <div class="weapon-slot locked" data-weapon="2">⚡</div>
+                <div class="weapon-slot locked" data-weapon="3">💎</div>
+            </div>
+            <div id="stars-collected">
+                <div id="stars-container"></div>
+            </div>
+            <div id="boss-warning">WARNING: BOSS APPROACHING!</div>
+        </div>
+
+        <div id="start-screen" class="screen">
+            <h1>🚀 BUG HUNTER</h1>
+            <h2>Space Flight Adventure</h2>
+            <p>Hunt down alien bugs, collect stars, and defeat devastating bosses!</p>
+            <div class="stats">
+                <div class="stat-item">
+                    <div class="stat-label">Objective</div>
+                    <div class="stat-value">Destroy Bugs & Bosses</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">Power-up</div>
+                    <div class="stat-value">Collect Stars</div>
+                </div>
+            </div>
+            <div class="weapon-info">
+                <h3>Weapons (Collect Stars to Unlock):</h3>
+                <div class="weapon-item">🔫 Basic Blaster - 0 stars (Starting)</div>
+                <div class="weapon-item">🔥 Fire Storm - 3 stars</div>
+                <div class="weapon-item">⚡ Rapid Blaster - 6 stars</div>
+                <div class="weapon-item">💎 Laser Cannon - 10 stars</div>
+            </div>
+            <div class="controls">
+                <p><span class="key">WASD</span> or <span class="key">Arrow Keys</span> - Move</p>
+                <p><span class="key">Space</span> - Shoot</p>
+                <p><span class="key">1-4</span> - Select Weapon</p>
+            </div>
+            <button class="btn" onclick="game.start()">START GAME</button>
+        </div>
+
+        <div id="game-over-screen" class="screen hidden">
+            <h1 style="background: linear-gradient(45deg, #ff4444, #ff8844); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">GAME OVER</h1>
+            <div class="stats">
+                <div class="stat-item">
+                    <div class="stat-label">Final Score</div>
+                    <div class="stat-value" id="final-score">0</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">Stars Collected</div>
+                    <div class="stat-value" id="final-stars">0</div>
+                </div>
+            </div>
+            <p id="game-over-message">The bugs have taken over...</p>
+            <button class="btn" onclick="game.restart()">TRY AGAIN</button>
+        </div>
+
+        <div id="win-screen" class="screen hidden">
+            <h1 style="background: linear-gradient(45deg, #00ff88, #00ccff); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">🎉 VICTORY! 🎉</h1>
+            <p>You have defeated all the bosses and saved the galaxy!</p>
+            <div class="stats">
+                <div class="stat-item">
+                    <div class="stat-label">Final Score</div>
+                    <div class="stat-value" id="win-score">0</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">Stars Collected</div>
+                    <div class="stat-value" id="win-stars">0</div>
+                </div>
+            </div>
+            <button class="btn" onclick="game.restart()">PLAY AGAIN</button>
+        </div>
+    </div>
+
+    <script>
+        // ============================================
+        // BUG HUNTER - Complete Browser Game
+        // ============================================
+
+        class BugHunterGame {
+            constructor() {
+                this.canvas = document.getElementById('gameCanvas');
+                this.ctx = this.canvas.getContext('2d');
+
+                this.width = this.canvas.width;
+                this.height = this.canvas.height;
+
+                // Game state
+                this.gameState = 'start'; // start, playing, gameover, win
+                this.score = 0;
+                this.starsCollected = 0;
+                this.level = 1;
+
+                // Player
+                this.player = {
+                    x: 400,
+                    y: 500,
+                    width: 40,
+                    height: 40,
+                    speed: 4,
+                    health: 100,
+                    weapon: 0,
+                    maxWeapon: 1
+                };
+
+                // Arrays
+                this.bullets = [];
+                this.bugs = [];
+                this.stars = [];
+                this.explosions = [];
+                this.boss = null;
+
+                // Boss tracking
+                this.bossesDefeated = 0;
+                this.bossLevels = [500, 1500, 3000, 5000];
+                this.nextBossScore = 500;
+
+                // Input handling
+                this.keys = {};
+                this.setupInput();
+
+                // Game loop
+                this.lastTime = 0;
+                this.bugSpawnTimer = 0;
+                this.bugSpawnInterval = 1500;
+
+                // Star positions for collection
+                this.starPositions = [
+                    {x: 200, y: 100},
+                    {x: 400, y: 80},
+                    {x: 600, y: 100},
+                    {x: 150, y: 150},
+                    {x: 650, y: 150},
+                    {x: 400, y: 120}
+                ];
+                this.starIndex = 0;
+
+                // Background stars
+                this.bgStars = [];
+                for (let i = 0; i < 100; i++) {
+                    this.bgStars.push({
+                        x: Math.random() * this.width,
+                        y: Math.random() * this.height,
+                        size: Math.random() * 2 + 0.5,
+                        speed: Math.random() * 2 + 0.5
+                    });
+                }
+            }
+
+            setupInput() {
+                document.addEventListener('keydown', (e) => {
+                    this.keys[e.key] = true;
+                    this.keys[e.code] = true;
+
+                    // Weapon selection
+                    if (e.key >= '1' && e.key <= '4') {
+                        const weaponIndex = parseInt(e.key) - 1;
+                        if (weaponIndex < this.player.maxWeapon) {
+                            this.player.weapon = weaponIndex;
+                            this.updateWeaponUI();
+                        }
+                    }
+
+                    // Restart with Enter on game over
+                    if (e.key === 'Enter' && this.gameState !== 'playing') {
+                        this.restart();
+                    }
+                });
+
+                document.addEventListener('keyup', (e) => {
+                    this.keys[e.key] = false;
+                    this.keys[e.code] = false;
+                });
+            }
+
+            updateWeaponUI() {
+                const slots = document.querySelectorAll('.weapon-slot');
+                slots.forEach((slot, index) => {
+                    if (index < this.player.maxWeapon) {
+                        slot.classList.remove('locked');
+                        if (index === this.player.weapon) {
+                            slot.classList.add('active');
+                        } else {
+                            slot.classList.remove('active');
+                        }
+                    } else {
+                        slot.classList.add('locked');
+                    }
+                });
+            }
+
+            updateStarsUI() {
+                const container = document.getElementById('stars-container');
+                container.innerHTML = '';
+                for (let i = 0; i < this.starsCollected; i++) {
+                    const star = document.createElement('span');
+                    star.className = 'star-icon';
+                    star.textContent = '⭐';
+                    star.style.animationDelay = `${i * 0.1}s`;
+                    container.appendChild(star);
+                }
+            }
+
+            start() {
+                document.getElementById('start-screen').classList.add('hidden');
+                document.getElementById('game-over-screen').classList.add('hidden');
+                document.getElementById('win-screen').classList.add('hidden');
+
+                this.gameState = 'playing';
+                this.score = 0;
+                this.starsCollected = 0;
+                this.level = 1;
+                this.player.health = 100;
+                this.player.x = 400;
+                this.player.y = 500;
+                this.player.weapon = 0;
+                this.player.maxWeapon = 1;
+                this.bossesDefeated = 0;
+                this.nextBossScore = 500;
+
+                this.bullets = [];
+                this.bugs = [];
+                this.stars = [];
+                this.explosions = [];
+                this.boss = null;
+
+                this.updateUI();
+                this.updateWeaponUI();
+                this.updateStarsUI();
+
+                this.lastTime = performance.now();
+                requestAnimationFrame((t) => this.gameLoop(t));
+
+                // Show level indicator
+                this.showLevelText('LEVEL 1');
+            }
+
+            showLevelText(text) {
+                const overlay = document.createElement('div');
+                overlay.style.position = 'absolute';
+                overlay.style.top = '50%';
+                overlay.style.left = '50%';
+                overlay.style.transform = 'translate(-50%, -50%)';
+                overlay.style.fontSize = '48px';
+                overlay.style.fontWeight = 'bold';
+                overlay.style.color = '#00ff88';
+                overlay.style.textShadow = '0 0 20px #00ff88';
+                overlay.style.background = 'rgba(0,0,0,0.8)';
+                overlay.style.padding = '20px 40px';
+                overlay.style.borderRadius = '10px';
+                overlay.style.border = '2px solid #00ff88';
+                overlay.style.animation = 'fadeInOut 3s ease-in-out';
+                overlay.textContent = text;
+                document.getElementById('game-container').appendChild(overlay);
+                setTimeout(() => overlay.remove(), 3000);
+            }
+
+            restart() {
+                this.start();
+            }
+
+            gameOver() {
+                this.gameState = 'gameover';
+                document.getElementById('final-score').textContent = this.score;
+                document.getElementById('final-stars').textContent = this.starsCollected;
+                document.getElementById('game-over-screen').classList.remove('hidden');
+            }
+
+            win() {
+                this.gameState = 'win';
+                document.getElementById('win-score').textContent = this.score;
+                document.getElementById('win-stars').textContent = this.starsCollected;
+                document.getElementById('win-screen').classList.remove('hidden');
+            }
+
+            updateUI() {
+                document.getElementById('score').textContent = this.score;
+                document.getElementById('level').textContent = this.level;
+                document.getElementById('next-boss').textContent = `Next Boss: ${this.nextBossScore} pts`;
+                document.getElementById('health').textContent = Math.max(0, this.player.health);
+                document.getElementById('health-fill').style.width = `${Math.max(0, this.player.health)}%`;
+            }
+
+            levelUp(newLevel) {
+                this.level = newLevel;
+                this.showLevelText(`LEVEL ${newLevel}`);
+                const messages = ['', 'Ready!', 'Let\'s Go!', 'Show Me What You Got!', 'BATTLE HARDENED!'];
+                const msg = messages[newLevel] || 'GOOD LUCK!';
+                this.showLevelText(msg);
+            }
+
+            createExplosion(x, y, color, count = 15) {
+                for (let i = 0; i < count; i++) {
+                    const angle = (Math.PI * 2 * i) / count + Math.random() * 0.5;
+                    const speed = Math.random() * 3 + 2;
+                    this.explosions.push({
+                        x: x,
+                        y: y,
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed,
+                        size: Math.random() * 4 + 2,
+                        color: color,
+                        life: 1
+                    });
+                }
+            }
+
+            spawnBug() {
+                const types = ['basic', 'fast', 'tank', 'wavy'];
+                const type = types[Math.floor(Math.random() * types.length)];
+                const sizeMultiplier = 0.8 + this.bossesDefeated * 0.1;
+
+                let bug;
+                switch(type) {
+                    case 'basic':
+                        // Level-based speeds: Level 1=0.8, Level 2=1.2, Level 3=1.8, Level 4+=2.5
+                        let basicSpeed;
+                        if (this.level === 1) basicSpeed = 0.8;
+                        else if (this.level === 2) basicSpeed = 1.2;
+                        else if (this.level === 3) basicSpeed = 1.8;
+                        else basicSpeed = 2.5;
+
+                        bug = {
+                            x: Math.random() * (this.width - 60) + 30,
+                            y: -40,
+                            width: 28 * sizeMultiplier,
+                            height: 22 * sizeMultiplier,
+                            speed: basicSpeed,
+                            health: 2 + this.bossesDefeated,
+                            scoreValue: 10,
+                            type: 'basic',
+                            color: '#ff4444',
+                            wiggle: 0
+                        };
+                        break;
+                    case 'fast':
+                        // Level-based speeds: Level 1=1.3, Level 2=1.8, Level 3=2.5, Level 4+=3.2
+                        let fastSpeed;
+                        if (this.level === 1) fastSpeed = 1.3;
+                        else if (this.level === 2) fastSpeed = 1.8;
+                        else if (this.level === 3) fastSpeed = 2.5;
+                        else fastSpeed = 3.2;
+
+                        bug = {
+                            x: Math.random() * (this.width - 60) + 30,
+                            y: -40,
+                            width: 22 * sizeMultiplier,
+                            height: 18 * sizeMultiplier,
+                            speed: fastSpeed,
+                            health: 1 + this.bossesDefeated,
+                            scoreValue: 15,
+                            type: 'fast',
+                            color: '#ffaa00',
+                            wiggle: 0
+                        };
+                        break;
+                    case 'tank':
+                        // Level-based speeds: Level 1=0.5, Level 2=0.7, Level 3=1.0, Level 4+=1.3
+                        let tankSpeed;
+                        if (this.level === 1) tankSpeed = 0.5;
+                        else if (this.level === 2) tankSpeed = 0.7;
+                        else if (this.level === 3) tankSpeed = 1.0;
+                        else tankSpeed = 1.3;
+
+                        bug = {
+                            x: Math.random() * (this.width - 80) + 40,
+                            y: -40,
+                            width: 45 * sizeMultiplier,
+                            height: 38 * sizeMultiplier,
+                            speed: tankSpeed,
+                            health: 5 + this.bossesDefeated * 2,
+                            scoreValue: 25,
+                            type: 'tank',
+                            color: '#4488ff',
+                            wiggle: 0
+                        };
+                        break;
+                    case 'wavy':
+                        // Level-based speeds: Level 1=1.0, Level 2=1.5, Level 3=2.0, Level 4+=2.5
+                        let wavySpeed;
+                        if (this.level === 1) wavySpeed = 1.0;
+                        else if (this.level === 2) wavySpeed = 1.5;
+                        else if (this.level === 3) wavySpeed = 2.0;
+                        else wavySpeed = 2.5;
+
+                        bug = {
+                            x: Math.random() * (this.width - 60) + 30,
+                            y: -40,
+                            width: 25 * sizeMultiplier,
+                            height: 20 * sizeMultiplier,
+                            speed: wavySpeed,
+                            health: 2 + this.bossesDefeated,
+                            scoreValue: 15,
+                            type: 'wavy',
+                            color: '#aa44ff',
+                            wiggle: 0,
+                            wiggleOffset: Math.random() * Math.PI * 2
+                        };
+                        break;
+                }
+
+                this.bugs.push(bug);
+            }
+
+            spawnStar() {
+                if (this.starIndex < this.starPositions.length) {
+                    this.stars.push({
+                        x: this.starPositions[this.starIndex].x,
+                        y: this.starPositions[this.starIndex].y,
+                        collected: false
+                    });
+                    this.starIndex++;
+                }
+            }
+
+            spawnBoss() {
+                const bossTypes = [
+                    { name: 'Scarab Commander', width: 120, height: 100, health: 20, score: 100, color: '#ff3333', speed: 1.5 },
+                    { name: 'Beetle Titan', width: 150, height: 120, health: 35, score: 200, color: '#3388ff', speed: 1 },
+                    { name: 'Wasp Queen', width: 100, height: 80, health: 25, score: 150, color: '#ff8800', speed: 2.5 },
+                    { name: 'Ancient Mantis', width: 130, height: 110, health: 45, score: 250, color: '#8833ff', speed: 1.2 }
+                ];
+
+                const bossType = bossTypes[Math.min(this.bossesDefeated, bossTypes.length - 1)];
+
+                this.boss = {
+                    x: this.width / 2,
+                    y: -150,
+                    targetY: 80,
+                    width: bossType.width,
+                    height: bossType.height,
+                    health: bossType.health,
+                    maxHealth: bossType.health,
+                    score: bossType.score,
+                    type: bossType.name,
+                    color: bossType.color,
+                    speed: bossType.speed,
+                    pattern: 0,
+                    direction: 1
+                };
+
+                this.bugSpawnInterval = 5000;
+            }
+
+            shoot() {
+                const weapon = this.player.weapon;
+                const bulletSpeed = 10;
+                const now = Date.now();
+
+                // Cooldown based on weapon
+                const cooldowns = [200, 150, 80, 300];
+
+                if (now - (this.lastShot || 0) < cooldowns[weapon]) return;
+
+                this.lastShot = now;
+
+                switch(weapon) {
+                    case 0: // Basic
+                        this.bullets.push({
+                            x: this.player.x,
+                            y: this.player.y - 20,
+                            vx: 0,
+                            vy: -bulletSpeed,
+                            width: 6,
+                            height: 15,
+                            color: '#00ff88',
+                            damage: 1
+                        });
+                        break;
+
+                    case 1: // Fire Storm (spread)
+                        for (let i = -1; i <= 1; i++) {
+                            this.bullets.push({
+                                x: this.player.x + i * 10,
+                                y: this.player.y - 20,
+                                vx: i * 2,
+                                vy: -bulletSpeed,
+                                width: 8,
+                                height: 18,
+                                color: '#ff6600',
+                                damage: 1
+                            });
+                        }
+                        break;
+
+                    case 2: // Rapid Blaster
+                        this.bullets.push({
+                            x: this.player.x,
+                            y: this.player.y - 20,
+                            vx: 0,
+                            vy: -bulletSpeed * 1.5,
+                            width: 5,
+                            height: 12,
+                            color: '#00aaff',
+                            damage: 1
+                        });
+                        this.bullets.push({
+                            x: this.player.x - 8,
+                            y: this.player.y - 15,
+                            vx: 0,
+                            vy: -bulletSpeed * 1.5,
+                            width: 5,
+                            height: 12,
+                            color: '#00aaff',
+                            damage: 1
+                        });
+                        this.bullets.push({
+                            x: this.player.x + 8,
+                            y: this.player.y - 15,
+                            vx: 0,
+                            vy: -bulletSpeed * 1.5,
+                            width: 5,
+                            height: 12,
+                            color: '#00aaff',
+                            damage: 1
+                        });
+                        break;
+
+                    case 3: // Laser Cannon
+                        this.bullets.push({
+                            x: this.player.x,
+                            y: this.player.y - 20,
+                            vx: 0,
+                            vy: -bulletSpeed,
+                            width: 12,
+                            height: 25,
+                            color: '#ffffff',
+                            damage: 3
+                        });
+                        break;
+                }
+            }
+
+            checkCollisions() {
+                // Bullets vs Bugs
+                for (let b = this.bullets.length - 1; b >= 0; b--) {
+                    const bullet = this.bullets[b];
+                    let hit = false;
+
+                    for (let i = this.bugs.length - 1; i >= 0; i--) {
+                        const bug = this.bugs[i];
+                        if (this.rectCollision(bullet, bug)) {
+                            bug.health -= bullet.damage;
+                            this.createExplosion(bullet.x, bullet.y, '#ffaa00', 3);
+                            hit = true;
+
+                            if (bug.health <= 0) {
+                                this.score += bug.scoreValue;
+                                this.createExplosion(bug.x, bug.y, bug.color, 15);
+                                this.bugs.splice(i, 1);
+                                this.updateUI();
+
+                                // Chance to spawn star
+                                if (Math.random() < 0.15 && this.stars.length < 3) {
+                                    this.spawnStar();
+                                }
+                            }
+                            break;
+                        }
+                    }
+
+                    // Bullets vs Boss
+                    if (this.boss && !hit) {
+                        const bossRect = {
+                            x: this.boss.x - this.boss.width/2,
+                            y: this.boss.y - this.boss.height/2,
+                            width: this.boss.width,
+                            height: this.boss.height
+                        };
+                        if (this.rectCollision(bullet, bossRect)) {
+                            this.boss.health -= bullet.damage;
+                            this.createExplosion(bullet.x, bullet.y, '#ff0000', 5);
+                            hit = true;
+
+                            if (this.boss.health <= 0) {
+                                this.score += this.boss.score;
+                                this.bossesDefeated++;
+                                this.createExplosion(this.boss.x, this.boss.y, this.boss.color, 50);
+                                this.boss = null;
+                                this.bugSpawnInterval = 1500;
+                                this.levelUp(this.level + 1);
+                                this.nextBossScore = this.bossLevels[Math.min(this.bossesDefeated, this.bossLevels.length - 1)];
+
+                                if (this.bossesDefeated >= 4) {
+                                    this.win();
+                                }
+
+                                this.updateUI();
+                            }
+                            break;
+                        }
+                    }
+
+                    if (hit) {
+                        this.bullets.splice(b, 1);
+                    }
+                }
+
+                // Player vs Bugs
+                for (let i = this.bugs.length - 1; i >= 0; i--) {
+                    const bug = this.bugs[i];
+                    if (this.rectCollision(this.player, bug)) {
+                        this.player.health -= 20;
+                        this.createExplosion(this.player.x, this.player.y, '#ff0000', 20);
+                        this.bugs.splice(i, 1);
+                        this.updateUI();
+
+                        if (this.player.health <= 0) {
+                            this.gameOver();
+                        }
+                    }
+                }
+
+                // Player vs Boss
+                if (this.boss) {
+                    const bossRect = {
+                        x: this.boss.x - this.boss.width/2,
+                        y: this.boss.y - this.boss.height/2,
+                        width: this.boss.width,
+                        height: this.boss.height
+                    };
+                    if (this.rectCollision(this.player, bossRect)) {
+                        this.player.health -= 1;
+                        if (this.player.health <= 0) {
+                            this.gameOver();
+                        }
+                    }
+                }
+
+                // Player vs Stars
+                for (let i = this.stars.length - 1; i >= 0; i--) {
+                    const star = this.stars[i];
+                    const dist = Math.hypot(this.player.x - star.x, this.player.y - star.y);
+                    if (dist < 40) {
+                        this.stars.splice(i, 1);
+                        this.starsCollected++;
+
+                        // Unlock weapon
+                        if (this.starsCollected >= 3 && this.player.maxWeapon < 2) {
+                            this.player.maxWeapon = 2;
+                        }
+                        if (this.starsCollected >= 6 && this.player.maxWeapon < 3) {
+                            this.player.maxWeapon = 3;
+                        }
+                        if (this.starsCollected >= 10 && this.player.maxWeapon < 4) {
+                            this.player.maxWeapon = 4;
+                        }
+
+                        this.updateWeaponUI();
+                        this.updateStarsUI();
+
+                        // Heal slightly
+                        this.player.health = Math.min(100, this.player.health + 10);
+                        this.updateUI();
+                    }
+                }
+            }
+
+            rectCollision(r1, r2) {
+                return r1.x - r1.width/2 < r2.x + r2.width/2 &&
+                       r1.x + r1.width/2 > r2.x - r2.width/2 &&
+                       r1.y - r1.height/2 < r2.y + r2.height/2 &&
+                       r1.y + r1.height/2 > r2.y - r2.height/2;
+            }
+
+            updatePlayer() {
+                // Movement
+                if ((this.keys['ArrowUp'] || this.keys['w']) && this.player.y > 50) {
+                    this.player.y -= this.player.speed;
+                }
+                if ((this.keys['ArrowDown'] || this.keys['s']) && this.player.y < this.height - 50) {
+                    this.player.y += this.player.speed;
+                }
+                if ((this.keys['ArrowLeft'] || this.keys['a']) && this.player.x > 30) {
+                    this.player.x -= this.player.speed;
+                }
+                if ((this.keys['ArrowRight'] || this.keys['d']) && this.player.x < this.width - 30) {
+                    this.player.x += this.player.speed;
+                }
+
+                // Shoot
+                if (this.keys[' '] || this.keys['Space']) {
+                    this.shoot();
+                }
+            }
+
+            updateBullets() {
+                for (let i = this.bullets.length - 1; i >= 0; i--) {
+                    const bullet = this.bullets[i];
+                    bullet.x += bullet.vx;
+                    bullet.y += bullet.vy;
+
+                    if (bullet.y < -50 || bullet.y > this.height + 50 ||
+                        bullet.x < -50 || bullet.x > this.width + 50) {
+                        this.bullets.splice(i, 1);
+                    }
+                }
+            }
+
+            updateBugs() {
+                for (let i = this.bugs.length - 1; i >= 0; i--) {
+                    const bug = this.bugs[i];
+
+                    bug.y += bug.speed;
+                    bug.wiggle += 0.1;
+
+                    if (bug.type === 'wavy') {
+                        bug.x += Math.sin(bug.wiggle + bug.wiggleOffset) * 2;
+                    }
+
+                    if (bug.y > this.height + 50) {
+                        this.bugs.splice(i, 1);
+                        this.player.health = Math.max(0, this.player.health - 5);
+                        this.updateUI();
+
+                        if (this.player.health <= 0) {
+                            this.gameOver();
+                        }
+                    }
+                }
+            }
+
+            updateBoss() {
+                if (!this.boss) return;
+
+                // Boss entry animation
+                if (this.boss.y < this.boss.targetY) {
+                    this.boss.y += 2;
+                }
+
+                // Boss movement patterns
+                this.boss.pattern = (this.boss.pattern + 0.02) % (Math.PI * 2);
+                this.boss.x += Math.sin(this.boss.pattern) * this.boss.speed;
+
+                // Keep boss in bounds
+                this.boss.x = Math.max(this.boss.width/2 + 30,
+                                      Math.min(this.width - this.boss.width/2 - 30, this.boss.x));
+            }
+
+            updateExplosions() {
+                for (let i = this.explosions.length - 1; i >= 0; i--) {
+                    const exp = this.explosions[i];
+                    exp.x += exp.vx;
+                    exp.y += exp.vy;
+                    exp.life -= 0.03;
+                    exp.size *= 0.95;
+
+                    if (exp.life <= 0) {
+                        this.explosions.splice(i, 1);
+                    }
+                }
+            }
+
+            updateBackground() {
+                this.bgStars.forEach(star => {
+                    star.y += star.speed;
+                    if (star.y > this.height) {
+                        star.y = 0;
+                        star.x = Math.random() * this.width;
+                    }
+                });
+            }
+
+            drawPlayer() {
+                const ctx = this.ctx;
+                const p = this.player;
+
+                // Glow effect
+                ctx.shadowBlur = 20;
+                ctx.shadowColor = '#00ff88';
+
+                // Body
+                ctx.fillStyle = '#00aa66';
+                ctx.beginPath();
+                ctx.moveTo(p.x, p.y - p.height/2);
+                ctx.lineTo(p.x + p.width/2, p.y + p.height/2);
+                ctx.lineTo(p.x, p.y + p.height/4);
+                ctx.lineTo(p.x - p.width/2, p.y + p.height/2);
+                ctx.closePath();
+                ctx.fill();
+
+                // Cockpit
+                ctx.shadowBlur = 0;
+                ctx.fillStyle = '#00ffff';
+                ctx.beginPath();
+                ctx.ellipse(p.x, p.y - 5, 8, 12, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Wings
+                ctx.fillStyle = '#008844';
+                ctx.beginPath();
+                ctx.moveTo(p.x - 10, p.y + 10);
+                ctx.lineTo(p.x - p.width/2, p.y + 20);
+                ctx.lineTo(p.x - p.width/2 + 5, p.y + 35);
+                ctx.lineTo(p.x - 10, p.y + 25);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.beginPath();
+                ctx.moveTo(p.x + 10, p.y + 10);
+                ctx.lineTo(p.x + p.width/2, p.y + 20);
+                ctx.lineTo(p.x + p.width/2 - 5, p.y + 35);
+                ctx.lineTo(p.x + 10, p.y + 25);
+                ctx.closePath();
+                ctx.fill();
+
+                // Engine flame
+                ctx.fillStyle = '#ff8800';
+                ctx.shadowBlur = 15;
+                ctx.shadowColor = '#ff4400';
+                ctx.beginPath();
+                ctx.moveTo(p.x - 5, p.y + p.height/4);
+                ctx.lineTo(p.x, p.y + p.height/4 + Math.random() * 20 + 10);
+                ctx.lineTo(p.x + 5, p.y + p.height/4);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.shadowBlur = 0;
+            }
+
+            drawBug(bug) {
+                const ctx = this.ctx;
+                const b = bug;
+
+                const size = Math.max(b.width, b.height) / 2;
+
+                if (b.type === 'basic') {
+                    // Basic beetle - round, classic bug shape
+                    this.drawBasicBeetle(b, size);
+                } else if (b.type === 'fast') {
+                    // Fast bug - slender, streamlined
+                    this.drawFastBug(b, size);
+                } else if (b.type === 'tank') {
+                    // Tank bug - large, armored appearance
+                    this.drawTankBug(b, size);
+                } else if (b.type === 'wavy') {
+                    // Wavy bug - thin, larva-like
+                    this.drawWavyBug(b, size);
+                }
+            }
+
+            drawBasicBeetle(bug, size) {
+                const ctx = this.ctx;
+
+                ctx.shadowBlur = 10;
+                ctx.shadowColor = bug.color;
+
+                // Head (small circle at top)
+                ctx.fillStyle = bug.color;
+                ctx.beginPath();
+                ctx.arc(bug.x, bug.y - size * 0.4, size * 0.3, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Eyes on head
+                ctx.fillStyle = '#ff0000';
+                ctx.beginPath();
+                ctx.arc(bug.x - size * 0.2, bug.y - size * 0.5, size * 0.15, 0, Math.PI * 2);
+                ctx.arc(bug.x + size * 0.2, bug.y - size * 0.5, size * 0.15, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Thorax (middle section)
+                ctx.fillStyle = this.darkenColor(bug.color, 20);
+                ctx.beginPath();
+                ctx.arc(bug.x, bug.y, size * 0.35, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Elytra (wing covers - main body)
+                ctx.fillStyle = bug.color;
+                ctx.beginPath();
+                ctx.ellipse(bug.x, bug.y + size * 0.3, size * 0.5, size * 0.6, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Wing cover lines
+                ctx.strokeStyle = this.darkenColor(bug.color, 30);
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(bug.x, bug.y + size * 0.1);
+                ctx.lineTo(bug.x, bug.y + size * 0.8);
+                ctx.stroke();
+
+                // Legs
+                ctx.strokeStyle = bug.color;
+                ctx.lineWidth = 2;
+                const legPositions = [-12, 0, 12];
+                legPositions.forEach((pos, i) => {
+                    // Left legs
+                    ctx.beginPath();
+                    ctx.moveTo(bug.x + pos, bug.y + size * 0.2);
+                    ctx.lineTo(bug.x + pos - 10, bug.y + size * 0.5);
+                    ctx.lineTo(bug.x + pos - 15, bug.y + size * 0.7);
+                    ctx.stroke();
+
+                    // Right legs
+                    ctx.beginPath();
+                    ctx.moveTo(bug.x + pos, bug.y + size * 0.2);
+                    ctx.lineTo(bug.x + pos + 10, bug.y + size * 0.5);
+                    ctx.lineTo(bug.x + pos + 15, bug.y + size * 0.7);
+                    ctx.stroke();
+                });
+                ctx.lineWidth = 1;
+
+                ctx.shadowBlur = 0;
+            }
+
+            drawFastBug(bug, size) {
+                const ctx = this.ctx;
+
+                ctx.shadowBlur = 10;
+                ctx.shadowColor = bug.color;
+
+                // Pointed head
+                ctx.fillStyle = bug.color;
+                ctx.beginPath();
+                ctx.moveTo(bug.x - size * 0.15, bug.y - size * 0.5);
+                ctx.lineTo(bug.x, bug.y - size * 0.8);
+                ctx.lineTo(bug.x + size * 0.15, bug.y - size * 0.5);
+                ctx.closePath();
+                ctx.fill();
+
+                // Single eye
+                ctx.fillStyle = '#ff0000';
+                ctx.beginPath();
+                ctx.arc(bug.x, bug.y - size * 0.6, size * 0.1, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Slender body
+                ctx.beginPath();
+                ctx.moveTo(bug.x - size * 0.2, bug.y - size * 0.3);
+                ctx.quadraticCurveTo(bug.x, bug.y, bug.x + size * 0.2, bug.y - size * 0.3);
+                ctx.quadraticCurveTo(bug.x, bug.y + size * 0.5, bug.x, bug.y + size * 0.7);
+                ctx.quadraticCurveTo(bug.x, bug.y + size * 0.8, bug.x, bug.y + size * 0.6);
+                ctx.quadraticCurveTo(bug.x, bug.y + size * 0.3, bug.x - size * 0.2, bug.y - size * 0.3);
+                ctx.fill();
+
+                // Thin wings
+                ctx.fillStyle = bug.color + 'AA';
+                const wingFlap = Math.sin(Date.now() / 50) * 5;
+                ctx.beginPath();
+                ctx.moveTo(bug.x - 5, bug.y - 10);
+                ctx.quadraticCurveTo(bug.x - 25 - wingFlap, bug.y - 15, bug.x - 30, bug.y - 25);
+                ctx.quadraticCurveTo(bug.x - 20, bug.y - 10, bug.x - 8, bug.y - 5);
+                ctx.fill();
+
+                ctx.beginPath();
+                ctx.moveTo(bug.x + 5, bug.y - 10);
+                ctx.quadraticCurveTo(bug.x + 25 + wingFlap, bug.y - 15, bug.x + 30, bug.y - 25);
+                ctx.quadraticCurveTo(bug.x + 20, bug.y - 10, bug.x + 8, bug.y - 5);
+                ctx.fill();
+
+                // Thin legs
+                ctx.strokeStyle = bug.color;
+                ctx.lineWidth = 1;
+                for (let i = -1; i <= 1; i++) {
+                    ctx.beginPath();
+                    ctx.moveTo(bug.x + i * 5, bug.y);
+                    ctx.lineTo(bug.x + i * 3 - 8, bug.y + size * 0.5);
+                    ctx.stroke();
+                }
+
+                ctx.shadowBlur = 0;
+            }
+
+            drawTankBug(bug, size) {
+                const ctx = this.ctx;
+
+                ctx.shadowBlur = 15;
+                ctx.shadowColor = bug.color;
+
+                // Large head with mandibles
+                ctx.fillStyle = this.darkenColor(bug.color, 30);
+                ctx.beginPath();
+                ctx.arc(bug.x, bug.y - size * 0.5, size * 0.4, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Big red eyes
+                ctx.fillStyle = '#ff3300';
+                ctx.shadowColor = '#ff0000';
+                ctx.shadowBlur = 5;
+                ctx.beginPath();
+                ctx.arc(bug.x - size * 0.25, bug.y - size * 0.55, size * 0.18, 0, Math.PI * 2);
+                ctx.arc(bug.x + size * 0.25, bug.y - size * 0.55, size * 0.18, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Large thorax
+                ctx.fillStyle = bug.color;
+                ctx.shadowBlur = 0;
+                ctx.beginPath();
+                ctx.arc(bug.x, bug.y, size * 0.5, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Shell segments
+                ctx.strokeStyle = this.darkenColor(bug.color, 40);
+                ctx.lineWidth = 3;
+                for (let i = 0; i < 4; i++) {
+                    const y = bug.y + size * 0.2 + i * size * 0.15;
+                    ctx.beginPath();
+                    ctx.ellipse(bug.x, y, size * 0.5, size * 0.12, 0, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+
+                // Large legs with segments
+                ctx.strokeStyle = bug.color;
+                ctx.lineWidth = 4;
+                const legPositions = [-20, 20];
+                legPositions.forEach(pos => {
+                    // Upper leg
+                    ctx.beginPath();
+                    ctx.moveTo(bug.x + pos, bug.y + size * 0.1);
+                    ctx.lineTo(bug.x + pos, bug.y + size * 0.4);
+                    ctx.stroke();
+
+                    // Middle leg segment
+                    ctx.beginPath();
+                    ctx.moveTo(bug.x + pos, bug.y + size * 0.4);
+                    ctx.lineTo(bug.x + pos + pos * 0.5, bug.y + size * 0.7);
+                    ctx.stroke();
+
+                    // Lower leg (thick)
+                    ctx.beginPath();
+                    ctx.moveTo(bug.x + pos + pos * 0.5, bug.y + size * 0.7);
+                    ctx.lineTo(bug.x + pos + pos * 0.3, bug.y + size * 0.95);
+                    ctx.stroke();
+                });
+                ctx.lineWidth = 2;
+
+                ctx.shadowBlur = 0;
+            }
+
+            drawWavyBug(bug, size) {
+                const ctx = this.ctx;
+
+                ctx.shadowBlur = 10;
+                ctx.shadowColor = bug.color;
+
+                // Segmented body (like a larva)
+                ctx.fillStyle = bug.color;
+                let yOffset = bug.y - size * 0.5;
+                for (let i = 0; i < 5; i++) {
+                    const segSize = size * 0.3 * (0.7 + i * 0.1);
+                    ctx.beginPath();
+                    ctx.arc(bug.x, yOffset + i * 8, segSize, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                // Small head
+                ctx.beginPath();
+                ctx.arc(bug.x, bug.y - size * 0.8, size * 0.2, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Tiny eyes
+                ctx.fillStyle = '#ff0000';
+                ctx.beginPath();
+                ctx.arc(bug.x - 3, bug.y - size * 0.9, size * 0.08, 0, Math.PI * 2);
+                ctx.arc(bug.x + 3, bug.y - size * 0.9, size * 0.08, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Small legs (many thin legs)
+                ctx.strokeStyle = bug.color;
+                ctx.lineWidth = 1;
+                for (let i = 0; i < 6; i++) {
+                    const segY = bug.y - size * 0.4 + i * 8;
+                    ctx.beginPath();
+                    ctx.moveTo(bug.x - 5, segY);
+                    ctx.lineTo(bug.x - 8, segY + 6);
+                    ctx.stroke();
+
+                    ctx.beginPath();
+                    ctx.moveTo(bug.x + 5, segY);
+                    ctx.lineTo(bug.x + 8, segY + 6);
+                    ctx.stroke();
+                }
+
+                ctx.shadowBlur = 0;
+            }
+
+            darkenColor(color, percent) {
+                const num = parseInt(color.replace('#', ''), 16);
+                const amt = Math.round(2.55 * percent);
+                const R = Math.max((num >> 16) - amt, 0);
+                const G = Math.max((num >> 8 & 0x00FF) - amt, 0);
+                const B = Math.max((num & 0x0000FF) - amt, 0);
+                return '#' + (0x1000000 + R * 0x10000 + G * 0x100 + B).toString(16).slice(1);
+            }
+
+            drawBoss() {
+                if (!this.boss) return;
+                const ctx = this.ctx;
+                const b = this.boss;
+
+                ctx.shadowBlur = 30;
+                ctx.shadowColor = b.color;
+
+                // Outer ring
+                ctx.strokeStyle = b.color;
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.arc(b.x, b.y, b.width/2, 0, Math.PI * 2);
+                ctx.stroke();
+
+                // Main body
+                ctx.fillStyle = b.color;
+                ctx.beginPath();
+                ctx.ellipse(b.x, b.y, b.width/2 - 10, b.height/2 - 10, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Eyes (multiple)
+                ctx.fillStyle = '#ffff00';
+                ctx.shadowColor = '#ffff00';
+                for (let i = 0; i < 3; i++) {
+                    const angle = (Date.now() / 500 + i * 2) % (Math.PI * 2);
+                    const ex = b.x + Math.cos(angle) * 30;
+                    const ey = b.y + Math.sin(angle) * 30;
+                    ctx.beginPath();
+                    ctx.arc(ex, ey, 8, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                // Health bar
+                const barWidth = 200;
+                const barHeight = 15;
+                ctx.fillStyle = '#333';
+                ctx.fillRect(b.x - barWidth/2, b.y - b.height/2 - 25, barWidth, barHeight);
+                ctx.fillStyle = '#ff4444';
+                ctx.fillRect(b.x - barWidth/2, b.y - b.height/2 - 25, barWidth * (b.health / b.maxHealth), barHeight);
+                ctx.strokeStyle = '#fff';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(b.x - barWidth/2, b.y - b.height/2 - 25, barWidth, barHeight);
+
+                // Name
+                ctx.fillStyle = '#fff';
+                ctx.font = 'bold 16px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText(b.type, b.x, b.y - b.height/2 - 30);
+
+                ctx.shadowBlur = 0;
+            }
+
+            drawStar(star) {
+                const ctx = this.ctx;
+                const s = star;
+
+                ctx.shadowBlur = 15;
+                ctx.shadowColor = 'gold';
+                ctx.fillStyle = 'gold';
+
+                // Draw star shape
+                ctx.beginPath();
+                for (let i = 0; i < 5; i++) {
+                    const angle = (i * 4 * Math.PI / 5) - Math.PI / 2;
+                    const x = s.x + Math.cos(angle) * 20;
+                    const y = s.y + Math.sin(angle) * 20;
+                    if (i === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                }
+                ctx.closePath();
+                ctx.fill();
+
+                // Inner glow
+                ctx.fillStyle = '#ffff00';
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, 8, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.shadowBlur = 0;
+            }
+
+            drawExplosion(exp) {
+                const ctx = this.ctx;
+
+                ctx.globalAlpha = exp.life;
+                ctx.fillStyle = exp.color;
+                ctx.beginPath();
+                ctx.arc(exp.x, exp.y, exp.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.globalAlpha = 1;
+            }
+
+            drawBackground() {
+                const ctx = this.ctx;
+
+                // Stars
+                ctx.fillStyle = '#fff';
+                this.bgStars.forEach(star => {
+                    ctx.globalAlpha = Math.random() * 0.5 + 0.5;
+                    ctx.beginPath();
+                    ctx.arc(star.x, star.y, star.size, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+                ctx.globalAlpha = 1;
+
+                // Grid effect
+                ctx.strokeStyle = 'rgba(0, 200, 255, 0.1)';
+                ctx.lineWidth = 1;
+                for (let x = 0; x < this.width; x += 50) {
+                    ctx.beginPath();
+                    ctx.moveTo(x, 0);
+                    ctx.lineTo(x, this.height);
+                    ctx.stroke();
+                }
+                for (let y = 0; y < this.height; y += 50) {
+                    ctx.beginPath();
+                    ctx.moveTo(0, y);
+                    ctx.lineTo(this.width, y);
+                    ctx.stroke();
+                }
+            }
+
+            draw() {
+                this.ctx.clearRect(0, 0, this.width, this.height);
+
+                this.drawBackground();
+
+                // Draw game elements
+                this.stars.forEach(star => this.drawStar(star));
+                this.bugs.forEach(bug => this.drawBug(bug));
+                this.boss && this.drawBoss();
+                this.drawPlayer();
+                this.bullets.forEach(bullet => {
+                    this.ctx.shadowBlur = 10;
+                    this.ctx.shadowColor = bullet.color;
+                    this.ctx.fillStyle = bullet.color;
+                    this.ctx.fillRect(bullet.x - bullet.width/2, bullet.y - bullet.height/2, bullet.width, bullet.height);
+                    this.ctx.shadowBlur = 0;
+                });
+                this.explosions.forEach(exp => this.drawExplosion(exp));
+            }
+
+            gameLoop(timestamp) {
+                if (this.gameState !== 'playing') return;
+
+                const deltaTime = timestamp - this.lastTime;
+                this.lastTime = timestamp;
+
+                // Update
+                this.updateBackground();
+                this.updatePlayer();
+                this.updateBullets();
+                this.updateBugs();
+                this.updateBoss();
+                this.updateExplosions();
+                this.checkCollisions();
+
+                // Spawn bugs
+                this.bugSpawnTimer += deltaTime;
+                if (this.bugSpawnTimer > this.bugSpawnInterval) {
+                    this.spawnBug();
+                    this.bugSpawnTimer = 0;
+                }
+
+                // Boss warning
+                if (this.score >= this.nextBossScore - 100 && this.score < this.nextBossScore && !this.boss) {
+                    const warning = document.getElementById('boss-warning');
+                    warning.style.display = 'block';
+                    if (this.score >= this.nextBossScore - 50) {
+                        setTimeout(() => {
+                            this.spawnBoss();
+                            warning.style.display = 'none';
+                        }, 500);
+                    }
+                }
+
+                // Draw
+                this.draw();
+
+                requestAnimationFrame((t) => this.gameLoop(t));
+            }
+        }
+
+        // Initialize game
+        const game = new BugHunterGame();
+    </script>
+</body>
+</html>
